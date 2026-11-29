@@ -1,0 +1,18 @@
+[Unit]
+Description=Kayple booking API and SMS worker
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/kayple-booking
+EnvironmentFile=/etc/kayple-booking.env
+ExecStart=/usr/bin/java -Xms64m -Xmx384m -jar /opt/kayple-booking/booking.jar
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,105 @@
+:root {
+  font-family: Pretendard, 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  color: #18202d;
+  background: #fff;
+  font-synthesis: none;
+  --blue: #2563eb;
+  --muted: #667085;
+  --line: #e5e8ee;
+  --panel: #f6f8fb;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 3px; }
+
+.top { height: 61px; padding: 0 32px; border-bottom: 1px solid #f0f1f4; display: flex; align-items: center; justify-content: space-between; }
+.brand { text-decoration: none; font-weight: 800; font-size: 16px; }
+.text-button { border: 0; background: transparent; color: var(--muted); padding: 8px 0; font-size: 13px; }
+.text-button:hover { text-decoration: underline; }
+.text-button.blue { color: var(--blue); }
+
+.page { width: min(100% - 40px, 480px); margin: 49px auto 80px; }
+.login { max-width: 400px; }
+.admin { width: min(100% - 40px, 960px); }
+h1 { font-size: 25px; letter-spacing: -.045em; margin: 0 0 6px; line-height: 1.4; }
+h2 { font-size: 15px; margin: 26px 0 11px; }
+.subtitle { color: var(--muted); font-size: 14px; margin: 0 0 27px; line-height: 1.55; }
+
+.dates, .times { display: grid; gap: 8px; }
+.dates { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.times { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dates button, .times button { display: grid; place-content: center; justify-items: center; gap: 3px; padding: 7px 1px; min-height: 56px; background: #fff; color: #303948; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; font-weight: 650; }
+.times button { min-height: 48px; }
+.dates small, .times small { color: var(--muted); font-size: 11px; font-weight: 450; }
+.dates button:hover, .times button:not(:disabled):hover { border-color: var(--blue); }
+.dates button.selected, .times button.selected { background: var(--blue); color: white; border-color: var(--blue); }
+.dates button.selected small { color: white; }
+.times button:disabled { background: #f5f6f8; color: #737f90; border-color: #edf0f3; }
+
+.selection { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; min-height: 35px; font-size: 13px; }
+.selection span { color: var(--muted); }
+.selection strong { margin-left: auto; text-align: right; }
+.highlight { padding: 11px 15px; margin: 0 0 23px; background: var(--panel); border-radius: 6px; }
+.highlight strong { margin-left: 0; text-align: left; }
+.highlight .text-button { margin-left: auto; }
+
+.primary, .secondary, .danger, .danger-outline { border-radius: 6px; border: 1px solid transparent; min-height: 44px; padding: 0 15px; color: white; font-size: 14px; font-weight: 650; }
+.primary { background: var(--blue); }
+.primary:hover:not(:disabled) { background: #1d4ed8; }
+.primary:disabled { background: #d6e1f8; color: #465b81; }
+.secondary { background: #fff; color: #344054; border-color: var(--line); }
+.secondary:hover:not(:disabled) { background: var(--panel); }
+.danger { background: #c92128; }
+.danger-outline { min-height: 35px; background: #fff; color: #b4232a; border-color: #f0c6c8; }
+.danger-outline:hover { background: #fff1f2; }
+.full { width: 100%; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+
+.field { display: flex; flex-direction: column; gap: 7px; margin-bottom: 17px; font-size: 14px; font-weight: 650; }
+input { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 6px; color: #18202d; padding: 9px 12px; background: #fff; min-width: 0; }
+input::placeholder { color: #828c9d; }
+input[aria-invalid=true] { border-color: #de6669; }
+.field-error { color: #a82731; font-size: 12px; font-weight: 500; }
+.alert, .notice { padding: 12px; margin: 0 0 16px; border-radius: 6px; font-size: 13px; }
+.alert { background: #fff1f2; color: #9d1e29; }
+.notice { background: #eaf7ed; color: #167044; }
+.login h1 { margin-bottom: 20px; }
+
+.confirmation { text-align: center; }
+.check { display: inline-grid; place-items: center; width: 59px; height: 59px; margin-bottom: 16px; border-radius: 100%; color: white; background: #15944f; font-size: 27px; }
+.details { padding: 13px 17px; background: var(--panel); border-radius: 7px; margin: 22px 0; }
+.details div { display: flex; gap: 12px; justify-content: space-between; padding: 7px 0; font-size: 13px; }
+.details dt { color: var(--muted); }
+.details dd { margin: 0; font-weight: 650; text-align: right; overflow-wrap: anywhere; }
+.lookup-form { display: flex; gap: 8px; align-items: flex-start; }
+.lookup-form .field { flex: 1; margin: 0; }
+.lookup-form .primary { margin-top: 26px; }
+.empty { text-align: center; background: var(--panel); color: var(--muted); border-radius: 6px; padding: 30px 15px; font-size: 13px; }
+.result { background: var(--panel); border-radius: 7px; margin: 0 0 12px; padding: 13px 15px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.result p { margin: 6px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+dialog { width: min(100% - 40px, 410px); padding: 21px; border: 0; border-radius: 10px; color: inherit; }
+dialog::backdrop { background: #11182766; }
+dialog h2 { margin: 0 0 18px; }
+
+.admin-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+.admin-title input { width: auto; max-width: 100%; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+th, td { border-bottom: 1px solid var(--line); padding: 11px; white-space: nowrap; }
+th { background: var(--panel); color: var(--muted); }
+.badge { display: inline-block; border-radius: 5px; padding: 3px 6px; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.sent { color: #1e49a3; background: #e7efff; }
+.pending { color: #845609; background: #fff3d3; }
+.failed { color: #a6262d; background: #ffe6e8; }
+
+@media (max-width: 480px) {
+  .top { padding-inline: 20px; }
+  .page { margin-top: 34px; }
+  .dates { gap: 4px; }
+  .times { gap: 6px; }
+}

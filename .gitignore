@@ -1,0 +1,10 @@
+target/
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.pem
+*.zip
+.m2/
+.npm-cache/

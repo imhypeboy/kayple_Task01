@@ -32,7 +32,7 @@ async function api(path, { body, signal, retry = true } = {}) {
     response = await fetch(`/api${path}`, options)
   } catch (error) {
     if (error.name === 'AbortError') throw error
-    throw makeError('서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.')
+    throw Object.assign(new Error('네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.'), { network: true })
   }
   if (response.status === 403 && body !== undefined && retry) {
     csrf = undefined
@@ -49,6 +49,22 @@ async function api(path, { body, signal, retry = true } = {}) {
 
 function Alert({ error }) {
   return error && <p className="alert" role="alert">{error.message}</p>
+}
+
+function Toast({ notification, clear }) {
+  useEffect(() => {
+    if (!notification) return
+    const timer = setTimeout(() => clear(null), 3000)
+    return () => clearTimeout(timer)
+  }, [notification, clear])
+  return notification && <p className={`toast toast-${notification.type}`}
+    role={notification.type === 'error' ? 'alert' : 'status'}>{notification.message}</p>
+}
+
+function LoadingButton({ pending, pendingText, children, ...props }) {
+  return <button {...props} disabled={pending} aria-busy={pending}>
+    {pending ? <><span className="spinner" aria-hidden="true" />{pendingText}</> : children}
+  </button>
 }
 
 function Field({ label, error, ...props }) {
@@ -74,8 +90,10 @@ function ReservationApp() {
   const [calendar, setCalendar] = useState(null)
   const [calendarError, setCalendarError] = useState(null)
   const [calendarVersion, setCalendarVersion] = useState(0)
+  const [slotsLoading, setSlotsLoading] = useState(true)
   const [form, setForm] = useState({ name: '', phone: '' })
   const [error, setError] = useState(null)
+  const [toast, setToast] = useState(null)
   const [saving, setSaving] = useState(false)
   const [receipt, setReceipt] = useState(null)
 
@@ -84,7 +102,12 @@ function ReservationApp() {
     const controller = new AbortController()
     api(`/slots${date ? `?date=${date}` : ''}`, { signal: controller.signal })
       .then(result => { setCalendar(result); setCalendarError(null) })
-      .catch(failure => { if (failure.name !== 'AbortError') setCalendarError(failure) })
+      .catch(failure => {
+        if (controller.signal.aborted) return
+        setCalendarError(failure)
+        if (failure.network) setToast({ type: 'error', message: failure.message })
+      })
+      .finally(() => { if (!controller.signal.aborted) setSlotsLoading(false) })
     return () => controller.abort()
   }, [view, date, calendarVersion])
 
@@ -94,6 +117,8 @@ function ReservationApp() {
   }
 
   function changeDate(value) {
+    if (value === date) return
+    setSlotsLoading(true)
     setDate(value)
     setHour(null)
     setCalendarError(null)
@@ -101,6 +126,9 @@ function ReservationApp() {
 
   function home() {
     changeDate('')
+    setHour(null)
+    setSlotsLoading(true)
+    setCalendarError(null)
     setForm({ name: '', phone: '' })
     setCalendarVersion(value => value + 1)
     go('calendar')
@@ -108,6 +136,7 @@ function ReservationApp() {
 
   async function reserve(event) {
     event.preventDefault()
+    if (saving) return
     setError(null)
     setSaving(true)
     try {
@@ -115,18 +144,28 @@ function ReservationApp() {
       setReceipt(booking)
       go('done')
     } catch (failure) {
-      setError(failure)
+      if (failure.status === 409) {
+        setToast({ type: 'error', message: failure.message })
+        setHour(null)
+        setSlotsLoading(true)
+        go('calendar')
+      } else if (failure.network) {
+        setToast({ type: 'error', message: failure.message })
+      } else {
+        setError(failure)
+      }
     } finally {
       setSaving(false)
     }
   }
 
   const currentDate = date || calendar?.date
-  const loaded = calendar?.date === currentDate ? calendar : null
+  const loaded = !slotsLoading && !calendarError && calendar?.date === currentDate ? calendar : null
   const canContinue = loaded?.slots.some(slot => slot.hour === hour && slot.status === 'OPEN')
 
   return <>
     <Header action={view === 'lookup' ? home : () => go('lookup')} label={view === 'lookup' ? '예약하기' : '내 예약 확인'} />
+    <Toast notification={toast} clear={setToast} />
     <main className="page">
       {view === 'calendar' && <>
         <h1>상담 예약하기</h1>
@@ -140,14 +179,19 @@ function ReservationApp() {
             return <button key={day} className={currentDate === day ? 'selected' : ''} aria-pressed={currentDate === day}
               onClick={() => changeDate(day)}>
               <small>{weekdays[value.getUTCDay()]}</small>{value.getUTCMonth() + 1}.{value.getUTCDate()}
+              {currentDate === day && <span className="selected-check" aria-hidden="true">✓</span>}
             </button>
           })}
         </div>
         <h2>시간 선택</h2>
-        <div className="times" role="group" aria-label="시간 선택" aria-busy={!loaded && !calendarError}>
+        <div className="times" role="group" aria-label="시간 선택" aria-busy={slotsLoading}>
+          {slotsLoading && Array.from({ length: 7 }, (_, index) => <span className="slot-skeleton" key={index} aria-hidden="true" />)}
           {loaded?.slots.map(slot => <button key={slot.hour} disabled={slot.status !== 'OPEN'}
             className={hour === slot.hour ? 'selected' : ''} aria-pressed={hour === slot.hour}
-            onClick={() => setHour(slot.hour)}>{time(slot.hour)}{slot.status !== 'OPEN' && <small>{slot.status === 'BOOKED' ? '마감' : '종료'}</small>}</button>)}
+            onClick={() => setHour(slot.hour)}>{time(slot.hour)}
+            {hour === slot.hour && <span className="selected-check" aria-hidden="true">✓</span>}
+            {slot.status !== 'OPEN' && <small>{slot.status === 'BOOKED' ? '마감' : '종료'}</small>}
+          </button>)}
         </div>
         <div className="selection"><span>선택한 일정</span><strong>{hour !== null && currentDate ? appointment(currentDate, hour) : '날짜와 시간을 선택해 주세요'}</strong></div>
         <button className="primary full" disabled={!canContinue} onClick={() => { setDate(currentDate); go('details') }}>다음</button>
@@ -158,14 +202,14 @@ function ReservationApp() {
         <h1>예약 정보 입력</h1>
         <p className="subtitle">예약에 필요한 정보를 입력해 주세요.</p>
         <div className="selection highlight"><span>예약 일정</span><strong>{appointment(date, hour)}</strong>
-          <button className="text-button blue" onClick={() => { setHour(null); go('calendar') }}>변경</button>
+          <button className="text-button blue" disabled={saving} onClick={() => { setHour(null); setSlotsLoading(true); go('calendar') }}>변경</button>
         </div>
         <form onSubmit={reserve} noValidate>
           <Field label="이름" name="name" placeholder="홍길동" autoComplete="name" maxLength={50} value={form.name}
             onChange={event => setForm({ ...form, name: event.target.value })} error={error?.field === 'name' && error} />
           <Field label="연락처" name="phone" placeholder="010-1234-5678" autoComplete="tel" inputMode="tel" value={form.phone}
             onChange={event => setForm({ ...form, phone: event.target.value })} error={error?.field === 'phone' && error} />
-          <button className="primary full" disabled={saving}>{saving ? '예약 중…' : '예약하기'}</button>
+          <LoadingButton className="primary full loading-button" pending={saving} pendingText="예약 중…">예약하기</LoadingButton>
         </form>
       </>}
 
@@ -182,46 +226,48 @@ function ReservationApp() {
           <button className="primary" onClick={home}>처음으로</button></div>
       </>}
 
-      {view === 'lookup' && <Lookup initialPhone={receipt ? prettyPhone(receipt.phone) : ''} />}
+      {view === 'lookup' && <Lookup initialPhone={receipt ? prettyPhone(receipt.phone) : ''} notify={setToast} />}
     </main>
   </>
 }
 
-function Lookup({ initialPhone }) {
+function Lookup({ initialPhone, notify }) {
   const [phone, setPhone] = useState(initialPhone)
   const [results, setResults] = useState(null)
   const [searchedPhone, setSearchedPhone] = useState('')
   const [error, setError] = useState(null)
-  const [message, setMessage] = useState('')
   const [pending, setPending] = useState(false)
   const [target, setTarget] = useState(null)
 
   async function lookup(event) {
     event.preventDefault()
+    if (pending) return
     setPending(true)
     setError(null)
-    setMessage('')
     setResults(null)
     try {
       setResults(await api('/reservations/lookup', { body: { phone } }))
       setSearchedPhone(phone)
     } catch (failure) {
-      setError(failure)
+      if (failure.network) notify({ type: 'error', message: failure.message })
+      else setError(failure)
     } finally {
       setPending(false)
     }
   }
 
   async function cancel() {
+    if (pending) return
     setPending(true)
     setError(null)
     try {
       await api(`/reservations/${target.id}/cancel`, { body: { phone: searchedPhone } })
       setResults(results.filter(item => item.id !== target.id))
-      setMessage('예약이 취소되었습니다.')
+      notify({ type: 'success', message: '예약이 취소되었습니다.' })
       setTarget(null)
     } catch (failure) {
       setError(failure)
+      if (failure.network) notify({ type: 'error', message: failure.message })
     } finally {
       setPending(false)
     }
@@ -233,10 +279,9 @@ function Lookup({ initialPhone }) {
     <form className="lookup-form" onSubmit={lookup} noValidate>
       <Field label="연락처" name="phone" placeholder="010-1234-5678" autoComplete="tel" inputMode="tel"
         value={phone} onChange={event => setPhone(event.target.value)} error={error?.field === 'phone' && error} />
-      <button className="primary" disabled={pending}>조회</button>
+      <LoadingButton className="primary loading-button" pending={pending && !target} pendingText="조회 중…">조회</LoadingButton>
     </form>
     {!target && error?.field !== 'phone' && <Alert error={error} />}
-    {message && <p className="notice" role="status">{message}</p>}
     <h2>예약 내역</h2>
     {results === null && <p className="empty">{pending ? '예약을 조회하고 있습니다…' : '연락처를 입력해 예약을 조회해 주세요.'}</p>}
     {results?.length === 0 && <p className="empty">해당 연락처로 예약된 내역이 없습니다.</p>}
@@ -255,7 +300,7 @@ function CancelDialog({ target, error, pending, onClose, onConfirm }) {
     <h2 id="cancel-title">{appointment(target.date, target.hour)} 예약을 취소하시겠습니까?</h2>
     <Alert error={error} />
     <div className="split"><button className="secondary" onClick={onClose} disabled={pending} autoFocus>닫기</button>
-      <button className="danger" onClick={onConfirm} disabled={pending}>{pending ? '취소 중…' : '취소하기'}</button></div>
+      <LoadingButton className="danger loading-button" onClick={onConfirm} pending={pending} pendingText="취소 처리 중…">취소하기</LoadingButton></div>
   </dialog>
 }
 
@@ -265,6 +310,7 @@ function AdminApp() {
   const [day, setDay] = useState(todayInSeoul)
   const [rows, setRows] = useState(null)
   const [error, setError] = useState(null)
+  const [toast, setToast] = useState(null)
   const [pending, setPending] = useState(false)
 
   useEffect(() => {
@@ -301,6 +347,7 @@ function AdminApp() {
 
   async function session(event, login) {
     event?.preventDefault()
+    if (pending) return
     setPending(true)
     setError(null)
     try {
@@ -309,7 +356,8 @@ function AdminApp() {
       setAuthenticated(login)
       setCredentials({ username: '', password: '' })
     } catch (failure) {
-      setError(failure)
+      if (failure.network) setToast({ type: 'error', message: failure.message })
+      else setError(failure)
     } finally {
       setPending(false)
     }
@@ -317,6 +365,7 @@ function AdminApp() {
 
   return <>
     <Header admin label="로그아웃" action={authenticated ? () => session(null, false) : null} />
+    <Toast notification={toast} clear={setToast} />
     {authenticated === null && <main className="page"><p role="status">로그인 상태를 확인하고 있습니다…</p></main>}
     {authenticated === false && <main className="page login">
       <h1>관리자 로그인</h1>
@@ -327,7 +376,7 @@ function AdminApp() {
         <Field label="비밀번호" name="password" type="password" autoComplete="current-password" placeholder="비밀번호 입력" required
           value={credentials.password} onChange={event => setCredentials({ ...credentials, password: event.target.value })}
           error={error?.field === 'password' && error} />
-        <button className="primary full" disabled={pending}>로그인</button>
+        <LoadingButton className="primary full loading-button" pending={pending} pendingText="로그인 중…">로그인</LoadingButton>
       </form>
     </main>}
     {authenticated === true && <main className="page admin">
